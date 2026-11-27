@@ -307,10 +307,10 @@ const catById=id=>CAT.find(x=>x.id===id);
 const LK='reset-v1',TK='diario-treino-v1';
 const DEFL=()=>({profile:{name:'',weight:''},set:{water:2500,cup:250,sleepGoal:8,waterOn:false,every:60,from:'08:00',to:'22:00',shiftOn:false,shiftRef:today(),shiftType:'dia',wakeWork:'05:30',wakeOff:'08:00'},diag:{sel:[],why:''},habits:[],log:{},reviews:{},waterLast:0,notifLast:0});
 let L=DEFL();
-let S={lib:null,libU:0,days:{},settings:{rest:90}};
+let S={lib:null,libU:0,days:{},settings:{rest:90},templates:[]};
 function load(){
   try{const v=JSON.parse(localStorage.getItem(LK)||'null');if(v&&typeof v==='object'){const d=DEFL();L=Object.assign(d,v,{profile:Object.assign(d.profile,v.profile),set:Object.assign(d.set,v.set),diag:Object.assign(d.diag,v.diag)});if(!Array.isArray(L.habits))L.habits=[];if(!L.log||typeof L.log!=='object')L.log={}}}catch(e){}
-  try{const v=JSON.parse(localStorage.getItem(TK)||'null');if(v&&v.days&&typeof v.days==='object'){S.days=v.days;S.lib=Array.isArray(v.lib)?v.lib:null;S.libU=v.libU||0;S.settings=Object.assign({rest:90},v.settings)}}catch(e){}}
+  try{const v=JSON.parse(localStorage.getItem(TK)||'null');if(v&&v.days&&typeof v.days==='object'){S.days=v.days;S.lib=Array.isArray(v.lib)?v.lib:null;S.libU=v.libU||0;S.settings=Object.assign({rest:90},v.settings);S.templates=Array.isArray(v.templates)?v.templates:[]}}catch(e){}}
 let warned=false;
 function saveL(){try{localStorage.setItem(LK,JSON.stringify(L))}catch(e){if(!warned){warned=true;toast('Não consegui salvar no aparelho')}}}
 function saveT(){try{localStorage.setItem(TK,JSON.stringify(S))}catch(e){}}
@@ -553,7 +553,7 @@ function vMais(){const s=L.set,P=L.profile;
   return h}
 
 /* ================= TREINO ================= */
-function vTreinoTab(){const T=[['dia','Treino'],['cal','Calendário'],['prog','Progresso'],['ex','Exercícios']];
+function vTreinoTab(){const T=[['dia','Treino'],['cal','Calendário'],['prog','Progresso'],['ex','Fichas']];
   return `<div class="seg" role="group" aria-label="Seções do treino">${T.map(([k,n])=>`<button type="button" data-act="tview" data-v="${k}" aria-pressed="${tview===k}">${n}</button>`).join('')}</div>`+(tview==='dia'?vTDia():tview==='cal'?vTCal():tview==='prog'?vTProg():vTEx())}
 function vTDia(){const d=S.days[tcur],items=d?d.items:[],sm=daySum(d),t=today();
   const rel=tcur===t?'Hoje':tcur===shiftKey(t,-1)?'Ontem':daysBetween(tcur,t)>0?'Há '+daysBetween(tcur,t)+' dias':'Dia futuro';
@@ -571,7 +571,7 @@ function vTDia(){const d=S.days[tcur],items=d?d.items:[],sm=daySum(d),t=today();
       <button class="ib st2" type="button" data-act="rm" data-i="${i}" data-j="${j}" aria-label="Menos uma repetição">${ic('minus')}</button><button class="reps" type="button" data-act="count" data-i="${i}" data-j="${j}" aria-label="Contar repetições da série ${j+1}">${s.r}</button><button class="ib st2" type="button" data-act="rp" data-i="${i}" data-j="${j}" aria-label="Mais uma repetição">${ic('plus')}</button>
       <button class="chk" type="button" data-act="done" data-i="${i}" data-j="${j}" aria-pressed="${s.done}" aria-label="Série ${j+1} feita">${ic('check')}</button></div>`});
     h+=`<div class="exf"><button class="btn ghost" type="button" data-act="addset" data-i="${i}">${ic('plus')} Série</button><button class="btn ghost" type="button" data-act="delset" data-i="${i}" ${it.sets.length>1?'':'disabled'}>${ic('minus')} Série</button><span class="vol">${ss.length} feitas · ${kg(ss.reduce((a,s)=>a+num(s.w)*s.r,0))} kg</span></div></article>`});
-  h+=`<button class="btn big red" type="button" data-act="addex">${ic('plus')} Adicionar exercício</button>`;
+  h+=`<div class="row2" style="margin-top:8px"><button class="btn red" type="button" data-act="addex" style="min-height:54px">${ic('plus')} Exercício</button><button class="btn ghost" type="button" data-act="ficha" style="min-height:54px">Carregar ficha</button></div>`;
   if(Object.keys(S.days).some(k=>k!==tcur&&S.days[k].items.length))h+=`<button class="btn ghost wide" type="button" data-act="repeat">Repetir um treino anterior</button>`;
   h+=`<label class="fld"><span>Anotações do treino</span><textarea id="tnotes" rows="3" placeholder="Como foi, energia, o que ajustar…">${esc(d?.notes||'')}</textarea></label>`;
   return h}
@@ -600,7 +600,11 @@ function vTProg(){const freq={};Object.values(S.days).forEach(d=>d.items.forEach
   if(!bw.length)h+=`<p class="mute">Anote seu peso no campo "Peso corporal" da aba Treino.</p>`;
   else{const dl=bw[bw.length-1].y-bw[0].y;h+=`<p class="mute">Atual ${kg(bw[bw.length-1].y)} kg${bw.length>1?` · ${dl>=0?'+':''}${kg(dl)} kg desde ${short(bw[0].x)}`:''}</p>`+chartFig('chBw',bw,'kg','var(--blue)')}
   return h+'</div>'}
-function vTEx(){let h=`<div class="sec" style="margin-top:12px"><h3>Descanso padrão</h3><p class="mute small" style="margin:0">O timer começa sozinho quando você confirma uma série.</p><div class="chips">${[45,60,90,120,180].map(v=>`<button class="chip" type="button" data-act="rest" data-v="${v}" aria-pressed="${S.settings.rest===v}">${mmss(v)}</button>`).join('')}</div></div><div class="sec"><h3>Biblioteca</h3><div class="libg">`;
+function vTEx(){const F=S.templates||[];let h=`<div class="sec" style="margin-top:12px"><h3>Fichas de treino</h3><p class="mute small" style="margin:0 0 8px">Monte o treino em texto, cole aqui e carregue a ficha no dia com um toque.</p>
+  <button class="btn red wide" type="button" data-act="importtxt">Importar treino por texto</button>`+
+  (F.length?F.map(f=>`<article class="card"><div class="ch"><div><h3>${esc(f.name)}</h3><span class="mute small">${f.items.length} exercício(s)</span></div><div style="display:flex;flex:none"><button class="ib sm" type="button" data-act="fedit" data-id="${esc(f.id)}" aria-label="Editar ficha">${ic('edit')}</button><button class="ib sm" type="button" data-act="fdel" data-id="${esc(f.id)}" aria-label="Apagar ficha">${ic('x')}</button></div></div>
+  <p class="small mute" style="margin:0">${f.items.map(t=>esc(exName(t))+' '+t.sets+'×'+t.reps+(t.w?' · '+esc(String(t.w).replace('.',','))+' kg':'')).join('<br>')}</p></article>`).join(''):'<p class="mute small">Nenhuma ficha ainda.</p>')+
+  `</div><div class="sec"><h3>Descanso padrão</h3><p class="mute small" style="margin:0">O timer começa sozinho quando você confirma uma série.</p><div class="chips">${[45,60,90,120,180].map(v=>`<button class="chip" type="button" data-act="rest" data-v="${v}" aria-pressed="${S.settings.rest===v}">${mmss(v)}</button>`).join('')}</div></div><div class="sec"><h3>Biblioteca</h3><div class="libg">`;
   GROUPS.forEach(g=>{const xs=lib().filter(x=>gOf(x)===g);if(!xs.length)return;h+=`<h4>${g}</h4>`+xs.map(x=>`<div class="lrow"><span>${esc(x.name)}</span><button class="ib sm" type="button" data-act="ren" data-id="${esc(x.id)}" aria-label="Renomear ${esc(x.name)}">${ic('edit')}</button><button class="ib sm" type="button" data-act="dellib" data-id="${esc(x.id)}" aria-label="Apagar ${esc(x.name)}">${ic('x')}</button></div>`).join('')});
   return h+`</div><div class="addrow"><input id="nn" class="inp" placeholder="Novo exercício" aria-label="Nome do novo exercício"><select id="ng2" class="inp" aria-label="Grupo muscular">${GROUPS.map(g=>`<option>${g}</option>`).join('')}</select><button class="btn" type="button" data-act="addlib">${ic('plus')} Adicionar à biblioteca</button></div></div>`}
 
@@ -702,6 +706,55 @@ function openRepeat(){const ks=Object.keys(S.days).filter(k=>k!==tcur&&S.days[k]
   modal(`<h2>Repetir treino</h2><p class="mute" style="margin:0">Copia exercícios, pesos e repetições. As séries entram sem confirmar.</p><div class="ql">${ks.map(k=>`<button class="qi t2" type="button" data-m="rep" data-k="${esc(k)}"><b>${esc(cap(fmtDate(k)))}</b><span>${esc(S.days[k].items.map(exName).join(', '))}</span></button>`).join('')}</div><button class="btn ghost wide" type="button" data-m="close">Cancelar</button>`);
   $('#sheet').onclick=e=>{const b=e.target.closest('[data-m]');if(!b)return;if(b.dataset.m==='rep'){const src=S.days[b.dataset.k];if(src){const d=tDay(tcur);src.items.forEach(it=>d.items.push({...it,id:uid(),sets:it.sets.map(s=>({w:s.w,r:s.r,done:false}))}))}closeModal();saveTr()}else closeModal()}}
 
+/* ================= fichas por texto ================= */
+const KW=[['Glúteos',/pelvica|gluteo|abdu[cç]|abdutora/],['Tríceps',/triceps|frances|testa|mergulho|coice/],['Bíceps',/rosca|biceps/],['Ombros',/desenvolvimento|elevacao lateral|elevacao frontal|ombro|crucifixo inverso|face ?pull|remada alta/],['Peito',/supino|crucifixo|peck|voador|flexao|crossover|peitoral/],['Costas',/puxada|remada|barra fixa|pull ?down|serrote|terra|pulldown/],['Pernas',/agachamento|leg|extensora|flexora|stiff|afundo|bulgaro|hack|passada|cadeira|mesa|sumo/],['Abdômen',/abdominal|prancha|abdomen|infra|supra|obliquo/],['Panturrilha',/panturrilha|gemeos/],['Cardio',/esteira|bike|bicicleta|corrida|caminhada|eliptico|escada|corda|pedal/]];
+const guessGroup=n=>{const s=norm(n);for(const[g,r]of KW)if(r.test(s))return g;return 'Outro'};
+const cleanName=s=>norm(s).replace(/[^a-z0-9 ]/g,' ').replace(/\s+/g,' ').trim();
+const matchEx=n=>{const s=cleanName(n);return lib().find(x=>cleanName(x.name)===s)||null};
+const SETRE=/(\d{1,2})\s*[x×X*]\s*(\d{1,3})(?:\s*(?:-|–|a|até|ate|\/)\s*(\d{1,3}))?/;
+function parseTreino(txt,loose){const out=[];let cur=null;
+  for(const raw of String(txt).split(/\r?\n/)){let l=raw.replace(/\*\*/g,'').trim().replace(/^[-*•▪·>]+\s*/,'').replace(/^\d{1,2}\s*[.)º°]\s*/,'').trim();
+    if(!l)continue;
+    let m=SETRE.exec(l),sets=null,reps=null;
+    if(m){sets=+m[1];reps=+m[2]}else if((m=/(\d{1,2})\s*s[ée]ries?\s*(?:de|x|com)?\s*(\d{1,3})/i.exec(l))){sets=+m[1];reps=+m[2]}
+    const hasDigit=/\d/.test(l);
+    const head=!m&&(/:$/.test(l)||/^(#+|treino|ficha|dia|semana)\b/.test(norm(l))||(!hasDigit&&!loose));
+    if(head){cur={name:l.replace(/^#+\s*/,'').replace(/:$/,'').trim().slice(0,40)||'Treino',items:[]};out.push(cur);continue}
+    const wm=/(\d{1,3}(?:[.,]\d{1,2})?)\s*(?:kg|quilos?)\b/i.exec(l);
+    let name=m?l.slice(0,m.index):wm?l.slice(0,wm.index):l;
+    name=name.replace(/[-–—:|,(\[]+\s*$/,'').replace(/\s+/g,' ').trim();
+    if(!/[a-zà-ú]/i.test(name))continue;
+    if(!cur){cur={name:'Treino importado',items:[]};out.push(cur)}
+    cur.items.push({name:name.slice(0,60),sets:Math.min(10,Math.max(1,sets||3)),reps:Math.min(300,reps??10),w:wm?wm[1].replace(',','.'):''})}
+  const r=out.filter(f=>f.items.length);
+  if(!r.length&&!loose)return parseTreino(txt,true);return r}
+const fichaTxt=f=>f.name+':\n'+f.items.map(t=>`${exName(t)} ${t.sets}x${t.reps}${t.w?' '+String(t.w).replace('.',',')+'kg':''}`).join('\n');
+const EXEMPLO='Treino A - Peito e tríceps:\nSupino reto 4x10 40kg\nSupino inclinado 3x12 30kg\nCrucifixo 3x12\nTríceps pulley 4x12 25kg\n\nTreino B - Costas e bíceps:\nPuxada frontal 4x10 45kg\nRemada baixa 3x12\nRosca direta 3x10 12kg';
+function importModal(edit){let parsed=[];
+  modal(`<h2>${edit?'Editar ficha':'Importar treino'}</h2><p class="mute small" style="margin:0 0 8px">Uma linha por exercício: nome, séries x repetições e, se quiser, o peso. Títulos terminados em ":" separam as fichas.</p>
+  <textarea id="ftxt" rows="9" placeholder="${esc(EXEMPLO)}">${edit?esc(fichaTxt(edit)):''}</textarea>
+  ${edit?'':'<button class="link" type="button" data-m="ex">Usar o exemplo</button>'}
+  <div id="fprev"></div><div class="row2"><button class="btn ghost" type="button" data-m="n">Cancelar</button><button class="btn red" type="button" data-m="p">Ver prévia</button></div>`);
+  const prev=()=>{parsed=parseTreino($('#ftxt').value);const box=$('#fprev');
+    if(!parsed.length){box.innerHTML='<p class="mute">Não encontrei exercícios. Confira o formato: "Supino reto 4x10 40kg".</p>';return}
+    box.innerHTML=parsed.map(f=>`<div class="card" style="margin:10px 0"><h3 style="font-size:22px">${esc(f.name)}</h3>`+f.items.map(t=>{const mx=matchEx(t.name);return `<div class="lrow"><span>${esc(mx?mx.name:t.name)}${mx?'':` <small class="mute">· novo (${esc(guessGroup(t.name))})</small>`}</span><b style="white-space:nowrap">${t.sets}×${t.reps}${t.w?' · '+esc(t.w.replace('.',','))+' kg':''}</b></div>`}).join('')+'</div>').join('');
+    const sb=document.querySelector('#sheet [data-m=p]');sb.dataset.m='s';sb.textContent=edit?'Salvar ficha':'Salvar '+parsed.length+' ficha(s)'};
+  $('#sheet').onclick=e=>{const b=e.target.closest('[data-m]');if(!b)return;const m=b.dataset.m;
+    if(m==='n')closeModal();
+    else if(m==='ex'){$('#ftxt').value=EXEMPLO;prev()}
+    else if(m==='p')prev();
+    else if(m==='s'){parsed=parseTreino($('#ftxt').value);if(!parsed.length)return prev();
+      const made=parsed.map(f=>({id:uid(),name:f.name,items:f.items.map(t=>{let x=matchEx(t.name);if(!x){x={id:'c'+uid(),name:t.name,group:guessGroup(t.name)};markLib();S.lib.push(x)}return{ex:x.id,name:x.name,group:x.group,sets:t.sets,reps:t.reps,w:t.w}})}));
+      S.templates=S.templates||[];
+      if(edit){const i=S.templates.findIndex(x=>x.id===edit.id);made[0].id=edit.id;if(i>=0)S.templates.splice(i,1,...made);else S.templates.push(...made)}else S.templates.push(...made);
+      saveT();closeModal();render();toast(edit?'Ficha atualizada':made.length+' ficha(s) salva(s)')}};
+  $('#ftxt').addEventListener('input',()=>{const sb=document.querySelector('#sheet [data-m=s]');if(sb){sb.dataset.m='p';sb.textContent='Ver prévia'}})}
+function fichaModal(){const F=S.templates||[];if(!F.length)return importModal(null);
+  modal(`<h2>Carregar ficha</h2><p class="mute small" style="margin:0">Entra no treino de ${esc(fmtDate(tcur))}. Sem peso na ficha, usa o peso da última vez.</p><div class="ql">${F.map(f=>`<button class="qi t2" type="button" data-m="f" data-id="${esc(f.id)}"><b>${esc(f.name)}</b><span>${esc(f.items.map(exName).join(', '))}</span></button>`).join('')}</div><button class="btn ghost wide" type="button" data-m="n">Cancelar</button>`);
+  $('#sheet').onclick=e=>{const b=e.target.closest('[data-m]');if(!b)return;if(b.dataset.m==='f'){const f=F.find(x=>x.id===b.dataset.id);if(f){const d=tDay(tcur);
+      f.items.forEach(t=>{const last=lastFor(t.ex,tcur),w=t.w!==''?t.w:(last?last.sets[0].w:'');d.items.push({id:uid(),ex:t.ex,name:t.name,group:t.group,sets:Array.from({length:t.sets},()=>({w,r:t.reps,done:false}))})});
+      closeModal();saveTr();toast('Ficha carregada: '+f.name)}}else closeModal()}}
+
 /* ================= água e avisos ================= */
 function inWindow(){const n=new Date(),m=n.getHours()*60+n.getMinutes(),a=hm(L.set.from),b=hm(L.set.to);if(a==null||b==null)return true;return a<=b?m>=a&&m<=b:(m>=a||m<=b)}
 async function notify(t,b){try{if(!('Notification' in window)||Notification.permission!=='granted')return false;
@@ -765,6 +818,10 @@ $('#view').addEventListener('click',async e=>{const b=e.target.closest('[data-ac
   case 'import':doImport();break;
   // treino
   case 'tview':tview=v;render();break;
+  case 'importtxt':importModal(null);break;
+  case 'ficha':fichaModal();break;
+  case 'fedit':{const f=(S.templates||[]).find(x=>x.id===b.dataset.id);if(f)importModal(f);break}
+  case 'fdel':{const f=(S.templates||[]).find(x=>x.id===b.dataset.id);if(!f||!await ask('Apagar a ficha "'+f.name+'"? Treinos já feitos continuam no histórico.','Apagar'))return;S.templates=S.templates.filter(x=>x.id!==f.id);saveT();render();break}
   case 'tday':tcur=shiftKey(tcur,+v);render();break;
   case 'ttoday':tcur=k;render();break;
   case 'rm':{const s=S.days[tcur].items[i].sets[j];s.r=Math.max(0,s.r-1);saveTr();break}
@@ -811,7 +868,7 @@ async function doImport(){let o;try{o=JSON.parse($('#imp').value)}catch(e){retur
     if(!Array.isArray(L.habits))L.habits=[];if(!L.log||typeof L.log!=='object')L.log={};if(!Array.isArray(L.diag.sel))L.diag.sel=[];saveL()}
   if(tr&&tr.days&&typeof tr.days==='object'){const days={};for(const [k,v] of Object.entries(tr.days)){if(!/^\d{4}-\d\d-\d\d$/.test(k)||!v||!Array.isArray(v.items))continue;
     days[k]={items:v.items.filter(it=>it&&Array.isArray(it.sets)).map(it=>({id:String(it.id||uid()),ex:String(it.ex||''),name:String(it.name||'Exercício').slice(0,60),group:String(it.group||'Outro'),sets:it.sets.map(s=>({w:s&&s.w!=null?String(s.w).slice(0,8):'',r:Math.max(0,parseInt(s&&s.r)||0),done:!!(s&&s.done)}))})),bw:String(v.bw||'').slice(0,8),notes:String(v.notes||'').slice(0,4000),u:Date.now()}}
-    S.days=days;S.lib=Array.isArray(tr.lib)?tr.lib.filter(x=>x&&x.name).map(x=>({id:String(x.id||'c'+uid()),name:String(x.name).slice(0,60),group:String(x.group||'Outro')})):null;if(tr.settings&&+tr.settings.rest)S.settings.rest=+tr.settings.rest;saveT()}
+    S.days=days;S.lib=Array.isArray(tr.lib)?tr.lib.filter(x=>x&&x.name).map(x=>({id:String(x.id||'c'+uid()),name:String(x.name).slice(0,60),group:String(x.group||'Outro')})):null;if(tr.settings&&+tr.settings.rest)S.settings.rest=+tr.settings.rest;S.templates=Array.isArray(tr.templates)?tr.templates.filter(f=>f&&Array.isArray(f.items)).map(f=>({id:String(f.id||uid()),name:String(f.name||'Ficha').slice(0,40),items:f.items.filter(Boolean).map(t=>({ex:String(t.ex||''),name:String(t.name||'Exercício').slice(0,60),group:String(t.group||'Outro'),sets:Math.min(10,Math.max(1,parseInt(t.sets)||3)),reps:Math.min(300,Math.max(0,parseInt(t.reps)||10)),w:t.w!=null?String(t.w).slice(0,8):''}))})):[];saveT()}
   render();toast('Backup importado')}
 
 /* ================= início ================= */
